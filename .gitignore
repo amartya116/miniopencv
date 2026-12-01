@@ -1,0 +1,17 @@
+# build output
+build/
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+
+# editor / tool settings (machine-specific paths)
+.vscode/
+.claude/
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
