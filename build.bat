@@ -5,7 +5,8 @@ rem Usage (from anywhere):
 rem   build.bat                     build src\core\algos\gaussianblur.cpp
 rem   build.bat path\to\file.cpp    build that file
 rem   build.bat run [file.cpp]      build, then run it
-rem   build.bat test                build tests\test_gaussianblur.cpp + gaussianblur.cpp, then run
+rem   build.bat test [name]         build tests\test_<name>.cpp + src\core\algos\<name>.cpp, then run
+rem                                 (name defaults to gaussianblur, e.g. build.bat test medianblur)
 rem
 rem Output goes to build\<name>.exe
 
@@ -16,12 +17,7 @@ set "VSVARS=C:\Program Files\Microsoft Visual Studio\18\Professional\VC\Auxiliar
 set "ICXVARS=C:\Program Files (x86)\Intel\oneAPI\compiler\latest\env\vars.bat"
 
 set "RUN="
-if /i "%~1"=="test" (
-    set "RUN=1"
-    set SRC="%ROOT%tests\test_gaussianblur.cpp" "%ROOT%src\core\algos\gaussianblur.cpp"
-    set "NAME=test_gaussianblur"
-    goto :build
-)
+if /i "%~1"=="test" goto :test
 if /i "%~1"=="run" (
     set "RUN=1"
     shift
@@ -30,6 +26,14 @@ set "SRC=%~1"
 if "%SRC%"=="" set "SRC=%ROOT%src\core\algos\gaussianblur.cpp"
 for %%F in ("%SRC%") do set "NAME=%%~nF"
 set "SRC="%SRC%""
+goto :build
+
+:test
+set "TESTNAME=%~2"
+if "%TESTNAME%"=="" set "TESTNAME=gaussianblur"
+set "RUN=1"
+set SRC="%ROOT%tests\test_%TESTNAME%.cpp" "%ROOT%src\core\algos\%TESTNAME%.cpp"
+set "NAME=test_%TESTNAME%"
 
 :build
 set "OUT=%ROOT%build"
@@ -39,15 +43,17 @@ rem setvars.bat is broken on this machine, so load VS and the Intel compiler dir
 call "%VSVARS%" >nul 2>&1 || goto :fail
 call "%ICXVARS%" intel64 >nul 2>&1
 
-icpx -std=c++17 -O2 -Wall -I "%VCPKG%\include" %SRC% "%VCPKG%\lib\mkl_rt.lib" -o "%OUT%\%NAME%.exe" || goto :fail
+icpx -std=c++17 -O2 -Wall -I "%VCPKG%\include" -I "%ROOT%src\core" %SRC% "%VCPKG%\lib\mkl_rt.lib" -o "%OUT%\%NAME%.exe" || goto :fail
 echo Built %OUT%\%NAME%.exe
 
-if defined RUN (
-    rem MKL DLLs live in vcpkg's bin folder
-    set "PATH=%VCPKG%\bin;%PATH%"
-    "%OUT%\%NAME%.exe"
-)
-exit /b 0
+if not defined RUN exit /b 0
+rem MKL DLLs live in vcpkg's bin folder
+set "PATH=%VCPKG%\bin;%PATH%"
+"%OUT%\%NAME%.exe"
+set "EXITCODE=%ERRORLEVEL%"
+if "%EXITCODE%"=="-1073741819" echo Program CRASHED: access violation (0xC0000005)
+if "%EXITCODE%"=="1" echo Program exited with code 1 (a test failed)
+exit /b %EXITCODE%
 
 :fail
 echo Build failed.
